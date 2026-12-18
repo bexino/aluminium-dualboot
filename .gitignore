@@ -17,6 +17,7 @@ dist/
 *.raw
 SHA256.txt
 # 本地备份（EFI / BCD / Grub2Win 配置导出）
+backup/
 *-BACKUP/
 EFI-BACKUP/
 *.bak
