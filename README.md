@@ -1,7 +1,7 @@
 # gbOS86（俗称 Aluminium OS）Windows 双系统安装实录
 
-> 目标机型：**HONOR MagicBook 14 2026（BCC-N / DMI M1070）** —— Intel Core Ultra X7 358H（**Panther Lake**）+ Arc B390（Xe3）核显 + 1 TB NVMe + Windows 11。
-> 结果：**Windows 分毫未损**，内置盘上多出一套可日常启动的 gbOS86，启动菜单由 **Grub2Win** 统一管理，触控板 / 键盘 / 指纹全部修通。
+> 目标机型：**HONOR MagicBook 14 2026（BCC-N / DMI M1070）** —— Intel Core Ultra X7 358H（**Panther Lake**）+ Arc B390（Xe3）核显 + 1 TB NVMe + Windows 11。  
+> 结果：**Windows 分毫未损**，内置盘上多出一套可日常启动的 gbOS86，启动菜单由 **Grub2Win** 统一管理，触控板 / 键盘 / 指纹全部修通。  
 > 这份文档写给「想在自己机器上复刻这套结果」的人。我们踩过的坑都写在里面了 —— 请把它们当成路标，而不是可选项。
 
 ---
@@ -10,13 +10,11 @@
 
 这份 README 的价值有一半在「纠正错误前提」，别跳过。
 
-1. **`Aluminium OS` ≠ 你能装的东西。**
+1. **`Aluminium OS` ≠ 你能装的东西。**  
    XDA 上流传的 *Aluminium OS* 是一个泄露 GSI，至今 WIP（音画未修、无裸机镜像）。真正能落到 x86 裸机的是社区移植 **gbOS86**（GitHub: [`linuxkid473/gbos-x86`](https://github.com/linuxkid473/gbos-x86)）。本仓库的一切都围绕 gbOS86。
-
-2. **gbOS86 没有成品 ISO。**
+2. **gbOS86 没有成品 ISO。**  
    你必须自己从 Google 官方 recovery 镜像（约 7.3 GB）构建。构建脚本是项目自带的 `build.sh`，一次跑通约 1–2 小时（看网速）。构建产物是一个 **6.3 GB 的整盘 `.img`**，不是可挂载的 ISO。
-
-3. **这颗 CPU 在社区支持的刀尖上。**
+3. **这颗 CPU 在社区支持的刀尖上。**  
    Panther Lake 在 gbOS86 官方硬件表里只有一台测试机（Framework 13 Pro / Ultra 5 325），状态是「Fix pending / 曾黑屏」。Arc B390（Xe3）**社区零实测**。我们能跑起来，靠的是构建脚本内置的 v35 固件（含 Panther Lake GuC）+ 本文档第 6 节的三处修复。**第 5 节的 live 验证绝不能跳过** —— 那一步不过，后面全是白干。
 
 > 全程红线：**Windows 100% 安全**。任何「格式化 C 盘 / 清空整盘 / 关掉 BitLocker 不备份」的操作都不会出现在这里。
@@ -25,17 +23,17 @@
 
 ## 1. 实测状态
 
-| 部件 | 硬件 | 状态 | 备注 |
-|---|---|---|---|
-| 系统启动 | UEFI + GPT | ✅ | Secure Boot 必须关（GRUB 未签名） |
-| 显卡 | Arc B390 (Xe3) | ✅ | 需 v35 固件，构建脚本已内置 |
-| 触控板 | `CST3340:00 36B6:C001`（I2C HID） | ✅ | 需 SSDT29 ACPI 覆盖，见 §6.1 |
-| 键盘 | i8042 | ✅ | 需内核参数 `i8042.dumbkbd=1` |
-| 指纹 | Goodix `27c6:6f94` | ✅ | 需改 gbos_fp 设备表，见 §6.3 |
-| Wi-Fi | Intel AX211 | ✅ | 固件随系统 |
-| 声音 | Intel 智音技术 | ✅ | |
-| OTA 更新 | — | ⚠️ 未实测 | 会覆盖指纹修复，见 §10-16 |
-| KernelSU | — | 🚫 已禁用用户态 | `KSU_MANAGER=0` |
+| 部件       | 硬件                              | 状态        | 备注                        |
+| -------- | ------------------------------- | --------- | ------------------------- |
+| 系统启动     | UEFI + GPT                      | ✅         | Secure Boot 必须关（GRUB 未签名） |
+| 显卡       | Arc B390 (Xe3)                  | ✅         | 需 v35 固件，构建脚本已内置          |
+| 触控板      | `CST3340:00 36B6:C001`（I2C HID） | ✅         | 需 SSDT29 ACPI 覆盖，见 §6.1   |
+| 键盘       | i8042                           | ✅         | 需内核参数 `i8042.dumbkbd=1`   |
+| 指纹       | Goodix `27c6:6f94`              | ✅         | 需改 gbos_fp 设备表，见 §6.3     |
+| Wi-Fi    | Intel AX211                     | ✅         | 固件随系统                     |
+| 声音       | Intel 智音技术                      | ✅         |                           |
+| OTA 更新   | —                               | ⚠️ 未实测    | 会覆盖指纹修复，见 §10-16          |
+| KernelSU | —                               | 🚫 已禁用用户态 | `KSU_MANAGER=0`           |
 
 硬件详情见 [`report.md`](./report.md)。
 
@@ -45,14 +43,14 @@
 
 ### 2.1 磁盘布局（Disk 0，GPT，1 TB）
 
-| # | 用途 | 大小 | 格式 | Windows 下 |
-|---|---|---|---|---|
-| 1 | ESP（共享） | 300 MB | FAT32 | 无盘符，需 `mountvol` 访问 |
-| 2 | MSR | 16 MB | — | 隐藏 |
-| 3 | Windows C: | 150 GB | NTFS | `C:` |
-| 4 | 数据 D: | 653.6 GB | NTFS | `D:` |
-| 5 | **GBOSSYS** | 12 GiB | FAT32 | 一般占 `E:` |
-| 6 | **GBOS_DATA** | 138 GiB | ext4 `-O verity` | 不可见 |
+| # | 用途            | 大小       | 格式               | Windows 下           |
+| - | ------------- | -------- | ---------------- | ------------------- |
+| 1 | ESP（共享）       | 300 MB   | FAT32            | 无盘符，需 `mountvol` 访问 |
+| 2 | MSR           | 16 MB    | —                | 隐藏                  |
+| 3 | Windows C:    | 150 GB   | NTFS             | `C:`                |
+| 4 | 数据 D:         | 653.6 GB | NTFS             | `D:`                |
+| 5 | **GBOSSYS**   | 12 GiB   | FAT32            | 一般占 `E:`            |
+| 6 | **GBOS_DATA** | 138 GiB  | ext4 `-O verity` | 不可见                 |
 
 - ESP 里 `\EFI\Microsoft\` 是 Windows 的，**别碰**；`\EFI\gbos86\` 是我们的。
 - 盘符会漂：新分区出现后内置 GBOSSYS 可能变 `E:`，U 盘插上又会抢别的字母。**脚本一律用卷标 / Volume GUID，禁止硬编码 `E:` / `F:`**。
@@ -94,6 +92,7 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v HiberbootEnabled /t REG
 :: 2) 让 Windows 按 UTC 处理硬件时钟（双系统不差 8 小时）
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v RealTimeIsUniversal /t REG_DWORD /d 1 /f
 ```
+
 > `RealTimeIsUniversal=1` 会让 Windows 时间**一次性跳 8 小时**，属正常。域环境请先斟酌。
 
 ```cmd
@@ -132,6 +131,7 @@ wsl --export Debian D:\WSL\debian.tar
 wsl --unregister Debian
 wsl --import Debian D:\WSL\Debian D:\WSL\debian.tar --version 2
 ```
+
 > **一定要迁到 D 盘**。C 盘那点剩余空间撑不住 7.3 GB 镜像 + 6.3 GB 产物 + 构建中间文件。
 
 ```bash
@@ -142,6 +142,7 @@ apt update && apt install -y git curl python3 xz-utils tar ca-certificates \
 ```
 
 > **Docker Hub 在国内大概率被墙。** 别浪费时间 debug `podman pull`：
+>
 > - busybox 从清华源 `busybox-static_*.deb` 解包；
 > - 最后一步镜像组装改用本地工具（`mtools` / `sfdisk` / `mkfs.fat` / `mke2fs`），项目里对应 `assemble-local.sh`。
 
@@ -153,7 +154,7 @@ git clone https://github.com/linuxkid473/gbos-x86.git
 cd gbos-x86 && git log -1 --oneline
 ```
 
-> ⚠️ **CRLF 是本次事故的头号元凶。** Windows 上 `git clone`（`autocrlf=true`）会把所有文本转成 CRLF，拷进 U 盘后 `gbos/patched/MANIFEST` 带 `\r`，`hook.sh` 读到的补丁名变成 `libkm_compat.so\r` → `PATCH-STATUS 0 applied, 5 not applied` → keystore2 连续 4 次 SIGABRT → init 自动重启，你会以为是硬件不兼容。
+> ⚠️ **CRLF 是本次事故的头号元凶。** Windows 上 `git clone`（`autocrlf=true`）会把所有文本转成 CRLF，拷进 U 盘后 `gbos/patched/MANIFEST` 带 `\r`，`hook.sh` 读到的补丁名变成 `libkm_compat.so\r` → `PATCH-STATUS 0 applied, 5 not applied` → keystore2 连续 4 次 SIGABRT → init 自动重启，你会以为是硬件不兼容。  
 > **对策**：clone 后立刻 `git config core.autocrlf false`，或部署前对全部文本 `sed -i 's/\r$//'`（我们当时是把 U 盘里 995 个文本文件全转了一遍才进的桌面）。
 
 ---
@@ -180,6 +181,7 @@ sha256sum dist/*.img | tee dist/SHA256.txt
 # 管理员 PowerShell；先确认 Disk 1 是你的 U 盘
 Get-Disk
 ```
+
 用 [Rufus](https://rufus.ie) / balenaEtcher **整盘写入**（DD 模式），或本仓库的 `write-usb.ps1`（会先校验镜像哈希，写完回读校验，不挂载、不 rescan）。
 
 > ❌ **Ventoy 文件引导 raw GPT `.img` 死路一条。** 实测停在 stage0 的 BusyBox 应急 shell：Ventoy 用 GRUB loopback 读 img 里的 `BOOTX64.EFI`，交棒给内核后 img 不是块设备，stage0 的 `findfs LABEL=GBOS` 找不到分区。Memdisk 模式要求「启动后不再挂载镜像」，Linux vDisk 需要 guest 内跑 `vtoyboot` —— 都不适用。**只能整盘 dd。**
@@ -206,7 +208,7 @@ find . -type f \( -name '*.sh' -o -name '*.cfg' -o -name 'MANIFEST' -o -name '*.
 
 ### 6.1 触控板 + 键盘（SSDT29 ACPI 覆盖）
 
-**症状**：触控板完全不枚举；stage0 日志出现
+**症状**：触控板完全不枚举；stage0 日志出现  
 `AE_AML_INTERNAL ... Aborting method \_SB.GINF ... (SSDT:I2C_DEVT) while loading table`；键盘无响应。
 
 **根因**：OEM 的 `SSDT29`（OEM ID `HONOR`，Table ID `I2C_DEVT`，rev 0x1000）在表加载期就执行了 module-level 的 `GNUM()` 方法，此时 ACPI 命名空间还没就绪。
@@ -219,6 +221,7 @@ acpi_override.cpio
 ```
 
 **验证证据**（真机 boot-2 / boot-3）：
+
 - `hw.txt` 的 cmdline 含 `i8042.dumbkbd=1`
 - `stage0-dmesg.txt` 有 `ACPI: Table Upgrade: override [SSDT- HONOR-I2C_DEVT]`
 - `hwdetect.txt` 出现 `CST3340:00 36B6:C001 Touchpad`
@@ -260,7 +263,7 @@ boot
 |---|---|
 | `fingerprint/goodix.h` | 加 `GOODIX_PID_MAJESTIC 0x6f94`；`goodix_probe_node()` 同时接受 `0x6384` / `0x6f94` |
 | `fingerprint/gbos_fp.c` | 传感器描述动态化：`Goodix fingerprint sensor (27c6:%04x)` |
-| `usb/hook.sh` | `gbos_goodix_fp()` 白名单 `6384|6f94` |
+| `usb/hook.sh` | `gbos_goodix_fp()` 白名单支持 `6384` 和 `6f94` |
 | `usb/hook.sh` | 新增 opt-in `--replace-foreign`（读 `gbos.cfg` 的 `FINGERPRINT_REPLACE_FOREIGN`） |
 | `fingerprint/goodix_sim_test.c`、`tools/test_gbos_fp.sh` | 新用例与检查 |
 
@@ -272,7 +275,9 @@ CC=clang LD=ld.lld READELF=readelf HOSTCC=gcc \
 LIB_DIR=/root/fpwork/libs OUTPUT=./gbos_fp \
 LC_ALL=C sh build.sh
 ```
+
 > 三个细节，缺一个就挂：
+>
 > - `/root/fpwork/libs` 里的 Android 库要用 `fsck.erofs --extract` 从 `lapis/parts/system_a.img` 和 runtime apex 里抽；
 > - **必须 `LC_ALL=C`**，否则中文 `readelf` 输出「类型: DYN」过不了英文 grep；
 > - 改 `fp_policy` 结构体后，**所有位置初始化（含 `goodix_sim_test.c`）都要补新字段**，否则 `-Werror=missing-field-initializers`。
@@ -294,6 +299,7 @@ FINGERPRINT_REPLACE_FOREIGN=1
 # gbos.cfg
 KSU_MANAGER=0
 ```
+
 效果：`usb/ksu/install.sh` 直接 `exit 0`，不装 manager APK、不装 `/data/adb/ksud`。内核 `CONFIG_KSU=y` 仍在但无用户态 daemon，等于空转。
 
 > 彻底移除要重编内核（docker `gbos-kbuild` + 内核源码卷 + clang 工具链）。**不建议** —— 收益为零。
@@ -306,8 +312,9 @@ KSU_MANAGER=0
 
 ### 7.1 先压缩出空间
 
-Windows `diskmgmt.msc` → 右键 **D 盘** → 压缩卷 → 输入 `150000`（约 150 GB）→ 压缩。
+Windows `diskmgmt.msc` → 右键 **D 盘** → 压缩卷 → 输入 `150000`（约 150 GB）→ 压缩。  
 得到**未分配空间**。**不要格式化、不要建简单卷** —— 安装器要的就是「未分配」。
+
 
 ### 7.2 第一次尝试：dualboot 分支
 

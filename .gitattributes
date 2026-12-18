@@ -1,0 +1,17 @@
+# 统一换行符：仓库内一律 LF
+# （教训：CRLF 曾让 gbos/patched/MANIFEST 带 \r，导致 5 个补丁全部不生效）
+* text=auto eol=lf
+
+# Windows 脚本保持 CRLF，便于在记事本 / 旧 PowerShell ISE 里直接编辑
+*.ps1 text eol=crlf
+
+# 二进制文件不做换行转换
+*.efi  binary
+*.EFI  binary
+*.cpio binary
+*.img  binary
+*.iso  binary
+*.aml  binary
+*.png  binary
+*.jpg  binary
+*.zip  binary

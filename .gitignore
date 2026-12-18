@@ -1,13 +1,106 @@
-# 构建产物与镜像
-*.img
-dist/
-*.iso
+# ============================================================
+#  gbOS86 / HONOR MagicBook 14 2026 双系统安装 — .gitignore
+# ============================================================
 
-# 上游源码副本 / 第三方 clone（含各自 .git，重新 clone 即可）
+# ---------- 项目特有：大体积产物与上游副本 ----------
+# 上游源码树（7.6 GB，含自己的 .git；需要时重新 clone 即可）
 gbos-x86/
+# 第三方 clone（Apache-2.0，含自己的 .git）
 magicbook14_fixed/
 
-# 工具与缓存
-.workbuddy/
-__pycache__/
+# 构建产物 / 镜像 / 备份
+dist/
+*.img
+*.img.zst
+*.img.xz
+*.iso
+*.raw
+SHA256.txt
+# 本地备份（EFI / BCD / Grub2Win 配置导出）
+*-BACKUP/
+EFI-BACKUP/
+*.bak
+*.bak-*
+*.prev.efi
+*.before-install
+# 从 Android 镜像抽出来的中间件
+lapis/
+parts/
+libs/
+
+# ---------- 日志与临时文件 ----------
 *.log
+logs/
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+_*.txt
+tmp/
+temp/
+
+# ---------- 工具与编辑器 ----------
+.workbuddy/
+.agents/
+.vscode/
+.idea/
+*.code-workspace
+.claude/
+.cursor/
+*.sublime-*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.pyo
+.python-version
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist-python/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------- Node ----------
+node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# ---------- Windows / PowerShell ----------
+# PowerShell 转储与模块缓存
+*.dmp
+*.etl
+*.evtx
+# 备份文件（脚本自己产生的 .bak）
+*.ps1.bak
+# 安装包与下载物
+*.exe
+*.msi
+*.msix
+*.zip
+!*.sh
+
+# ---------- 安全：不要把密钥提交上去 ----------
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa*
+id_ed25519*
+.env
+.env.*
+!.env.example
+secrets.*
+*.secret
+# 二进制反编译的中间产物 / 提取出的固件
+*.aml.bak
+firmware/
