@@ -8,7 +8,9 @@
     只做一件事：让你少记步骤。
 
     命令：
-      status    体检 + 告诉你下一步该干什么（默认）
+      （不带参数）  打开交互菜单 —— 最省事，推荐
+      auto      一键全自动：按阶段推进，只在中途必须重启时停下，重启后自动续跑
+      status    体检 + 告诉你下一步该干什么
       build     在 WSL 里构建 gbOS86 镜像
       flash     整盘写 U 盘 + 部署触控板修复引导
       prep      准备安装（自动区分「首次安装」与「续装」）
@@ -19,12 +21,10 @@
       help      显示帮助
 
 .EXAMPLE
-    .\gbos86.ps1
-    .\gbos86.ps1 build
+    .\gbos86.ps1              # 交互菜单
+    .\gbos86.ps1 auto         # 一键全自动（管理员）
+    .\gbos86.ps1 status       # 只看状态
     .\gbos86.ps1 flash -UsbDisk 1
-    .\gbos86.ps1 prep
-    .\gbos86.ps1 finish
-    .\gbos86.ps1 menu
 
 .NOTES
     除 status / help / build 外都需要管理员权限。
@@ -33,7 +33,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [string]$Command = 'status',
+    [string]$Command = '',
 
     # 目标 U 盘（Get-Disk 里的编号）。0 = 自动挑唯一的 USB 磁盘
     [int]$UsbDisk = 0,
@@ -496,16 +496,8 @@ function Invoke-Flash {
     Assert-Admin
     Write-Head '整盘写入 U 盘'
 
-    $bd = Resolve-BuildDir
-    if (-not $Image) {
-        $dist = if ($bd) { Join-Path $bd 'dist' } else { $null }
-        if (-not $dist -or -not (Test-Path -LiteralPath $dist)) { Fail '找不到 dist 目录，请用 -Image 指定镜像。' }
-        $img = Get-ChildItem -LiteralPath $dist -Filter '*.img' |
-            Where-Object { $_.Name -notmatch '-orig' } | Sort-Object Length -Descending | Select-Object -First 1
-        if (-not $img) { Fail 'dist 下没有 .img，先跑 build。' }
-        $Image = $img.FullName
-    }
-    if (-not (Test-Path -LiteralPath $Image)) { Fail "镜像不存在：$Image" }
+    $Image = Get-DefaultImage
+    if (-not $Image) { Fail '找不到镜像（dist 下没有 .img，也没用 -Image 指定）。先跑：.\gbos86.ps1 build' }
     $srcLen = (Get-Item -LiteralPath $Image).Length
     Write-Info ("镜像：$Image  ({0:N2} GB)" -f ($srcLen / 1GB))
 
@@ -889,6 +881,184 @@ function Invoke-Restore {
 }
 
 # ============================================================
+#  镜像与重启续跑
+# ============================================================
+function Get-DefaultImage {
+    if ($Image) {
+        if (-not (Test-Path -LiteralPath $Image)) { Fail "镜像不存在：$Image" }
+        return (Resolve-Path -LiteralPath $Image).Path
+    }
+    $bd = Resolve-BuildDir
+    if (-not $bd) { return $null }
+    $dist = Join-Path $bd 'dist'
+    if (-not (Test-Path -LiteralPath $dist)) { return $null }
+    $img = Get-ChildItem -LiteralPath $dist -Filter '*.img' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notmatch '-orig' } | Sort-Object Length -Descending | Select-Object -First 1
+    if (-not $img) { return $null }
+    return $img.FullName
+}
+
+function Get-ResumeCmdPath { return (Join-Path $Script:Root 'resume.cmd') }
+
+function Register-Resume {
+    $scriptPath = Join-Path $Script:Root 'gbos86.ps1'
+    $cmdPath = Get-ResumeCmdPath
+    $body = @"
+@echo off
+rem 由 gbos86.ps1 自动生成：重启进入 Windows 后自动续跑全自动安装
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','$scriptPath','auto'"
+"@
+    [IO.File]::WriteAllText($cmdPath, $body, [Text.Encoding]::ASCII)
+    try {
+        New-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' `
+            -Name 'gbos86-auto-resume' -Value "`"$cmdPath`"" -PropertyType String -Force | Out-Null
+        Write-Ok '已注册开机自动续跑（下次登录会弹一次 UAC，点「是」即可）'
+    } catch {
+        Write-Warn2 "注册自动续跑失败（$($_.Exception.Message)）——重启后手动双击 gbos86.cmd 也行"
+    }
+}
+
+function Clear-Resume {
+    try { Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'gbos86-auto-resume' -ErrorAction SilentlyContinue } catch { }
+    $cmdPath = Get-ResumeCmdPath
+    if (Test-Path -LiteralPath $cmdPath) { Remove-Item -LiteralPath $cmdPath -Force -ErrorAction SilentlyContinue }
+}
+
+function Invoke-RebootPrompt([string]$why) {
+    Write-Head '需要重启才能继续'
+    Write-Sub $why
+    Write-Host ''
+    Register-Resume
+    Write-Sub '重启后：本机开机 -> F12 -> 选 U 盘（UEFI）'
+    if ($Yes) { return }
+    Write-Host ''
+    $ans = Read-Host '  现在重启吗？[y/N]'
+    if ($ans -match '^[yY]') {
+        Write-Info '3 秒后重启...'
+        Start-Sleep -Seconds 3
+        Restart-Computer -Force
+    } else {
+        Write-Info '好的，重启后双击 gbos86.cmd（或重新运行本命令）继续。'
+    }
+}
+
+# ============================================================
+#  一键全自动
+# ============================================================
+function Invoke-Auto {
+    Assert-Admin
+    Clear-Resume
+    for ($round = 1; $round -le 5; $round++) {
+        $s = Get-StageInfo
+        Write-Head "全自动 · 第 $round 轮 · 当前阶段 $($s.Stage)/3：$($s.StageName)"
+
+        if ($s.Stage -eq 0) {
+            $img = Get-DefaultImage
+            if (-not $img) {
+                Write-Info '还没有镜像，先构建（首次 1–2 小时，需要 WSL + 约 7.3 GB 下载）'
+                if (-not $Yes) { Confirm-Action '现在开始构建？' }
+                Invoke-Build
+                $img = Get-DefaultImage
+                if (-not $img) { Fail '构建完成但没找到 .img 产物。' }
+            } else {
+                Write-Ok "已有镜像：$(Split-Path $img -Leaf)"
+            }
+            Invoke-Flash
+            Invoke-Prep
+            Invoke-RebootPrompt '安装器会在 U 盘启动后自动分区并复制（5–15 分钟，中途不输出进度是正常的）'
+            return
+        }
+
+        if ($s.Stage -eq 1) {
+            Write-Warn2 '上次安装中断（大概率是 mount EFI failed，属已知 bug）'
+            Write-Sub '本次会自动补齐续装条件，然后需要再从 U 盘启动一次。'
+            Invoke-Prep
+            Invoke-RebootPrompt '再从 U 盘启动，安装器问 "Found an existing gbOS86 install" 时输入 1 回车（这一步必须手动按一下）'
+            return
+        }
+
+        if ($s.Stage -eq 2) {
+            Invoke-Finish
+            Invoke-Menu
+            Clear-Resume
+            Write-Head '全部完成'
+            Write-Ok '重启后应出现 Grub2Win 菜单：Windows 11 / GoogleBook OS'
+            Write-Sub '回退：开机 F12 选 Windows Boot Manager'
+            return
+        }
+
+        Write-Ok '已经是完成状态，不用再动。'
+        Clear-Resume
+        return
+    }
+}
+
+# ============================================================
+#  交互菜单
+# ============================================================
+function Show-Menu {
+    while ($true) {
+        Clear-Host
+        $s = Get-StageInfo
+        Write-Host ''
+        Write-Host '  ╔══════════════════════════════════════════════════╗' -ForegroundColor Cyan
+        Write-Host '  ║        gbOS86 双系统安装 · HONOR MagicBook       ║' -ForegroundColor Cyan
+        Write-Host '  ╚══════════════════════════════════════════════════╝' -ForegroundColor Cyan
+        Write-Host ''
+        Write-Host ("   当前状态：阶段 {0}/3  {1}" -f $s.Stage, $s.StageName) -ForegroundColor Yellow
+        Write-Host ("   建议操作：{0}" -f $(if ($s.Next -ne '(无)') { $s.Next } else { '无（已完成）' })) -ForegroundColor DarkGray
+        Write-Host ''
+        Write-Host '   ── 推荐 ──────────────────────────────────────────' -ForegroundColor DarkGray
+        Write-Host '    [1]  一键全自动（中途只在必须重启时停下）' -ForegroundColor Green
+        Write-Host ''
+        Write-Host '   ── 单步 ──────────────────────────────────────────' -ForegroundColor DarkGray
+        Write-Host '    [2]  体检（看磁盘 / ESP / 启动项详情）'
+        Write-Host '    [3]  构建镜像'
+        Write-Host '    [4]  写 U 盘（会清空 U 盘）'
+        Write-Host '    [5]  准备安装'
+        Write-Host '    [6]  安装收尾'
+        Write-Host '    [7]  切换 Grub2Win 菜单'
+        Write-Host ''
+        Write-Host '   ── 其他 ──────────────────────────────────────────' -ForegroundColor DarkGray
+        Write-Host '    [8]  备份 ESP 与 BCD'
+        Write-Host '    [9]  从备份恢复'
+        Write-Host '    [H]  帮助 / 参数说明'
+        Write-Host '    [Q]  退出'
+        Write-Host ''
+        $c = Read-Host '  请输入选项'
+        Write-Host ''
+
+        $needAdmin = @('1', '4', '5', '6', '7', '8', '9')
+        if ($needAdmin -contains $c.ToUpper() -and -not (Test-Admin)) {
+            Write-Bad '这个操作需要管理员权限。请关掉本窗口，右键 PowerShell -> 以管理员身份运行，再双击 gbos86.cmd。'
+            Read-Host '  按回车返回菜单' | Out-Null
+            continue
+        }
+
+        try {
+            switch ($c.ToUpper()) {
+                '1' { Invoke-Auto; Read-Host '  按回车返回菜单' | Out-Null }
+                '2' { Invoke-Status; Read-Host '  按回车返回菜单' | Out-Null }
+                '3' { Invoke-Build; Read-Host '  按回车返回菜单' | Out-Null }
+                '4' { Invoke-Flash; Read-Host '  按回车返回菜单' | Out-Null }
+                '5' { Invoke-Prep; Read-Host '  按回车返回菜单' | Out-Null }
+                '6' { Invoke-Finish; Read-Host '  按回车返回菜单' | Out-Null }
+                '7' { Invoke-Menu; Read-Host '  按回车返回菜单' | Out-Null }
+                '8' { Invoke-Backup; Read-Host '  按回车返回菜单' | Out-Null }
+                '9' { Invoke-Restore; Read-Host '  按回车返回菜单' | Out-Null }
+                'H' { Invoke-Help; Read-Host '  按回车返回菜单' | Out-Null }
+                'Q' { return }
+                default { Write-Warn2 '没有这个选项。'; Start-Sleep -Seconds 1 }
+            }
+        } catch {
+            Write-Bad "执行出错：$($_.Exception.Message)"
+            Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray
+            Read-Host '  按回车返回菜单' | Out-Null
+        }
+    }
+}
+
+# ============================================================
 #  help / 分发
 # ============================================================
 function Invoke-Help {
@@ -896,16 +1066,19 @@ function Invoke-Help {
     Write-Host ' gbOS86 双系统一键工具' -ForegroundColor Cyan
     Write-Host ''
     Write-Host ' 用法：.\gbos86.ps1 <命令> [参数]'
+    Write-Host '       .\gbos86.ps1            不带参数 = 打开交互菜单（推荐）'
     Write-Host ''
     Write-Host ' 命令：'
-    Write-Host '   status   体检 + 告诉你下一步（默认，不需要管理员）'
-    Write-Host '   build    在 WSL 里构建镜像'
+    Write-Host '   auto     一键全自动：按当前阶段推进，只在必须重启时停下，重启后自动续跑'
+    Write-Host '   status   体检 + 告诉你下一步（不需要管理员）'
+    Write-Host '   build    在 WSL 里构建镜像（不需要管理员）'
     Write-Host '   flash    整盘写 U 盘 + 部署触控板修复引导'
     Write-Host '   prep     准备安装（自动区分首次 / 续装）'
     Write-Host '   finish   安装收尾（ESP 引导 + 启动项 + 还原 U 盘）'
     Write-Host '   menu     切换 Grub2Win（gbOS86 侧 0 秒直进）'
     Write-Host '   backup   备份 ESP 与 BCD'
     Write-Host '   restore  从备份恢复'
+    Write-Host '   ui       打开交互菜单'
     Write-Host '   help     本帮助'
     Write-Host ''
     Write-Host ' 常用参数：'
@@ -915,13 +1088,18 @@ function Invoke-Help {
     Write-Host '   -BuildDir path    指定构建树'
     Write-Host '   -Wsl Debian       指定 WSL 发行版'
     Write-Host '   -SkipVerify       写入后跳过回读校验'
-    Write-Host '   -Yes              跳过交互确认'
+    Write-Host '   -Yes              跳过所有交互确认（配合 auto 无人值守）'
     Write-Host ''
-    Write-Host ' 典型流程：status -> build -> flash -> prep -> (重启安装) -> finish -> menu'
+    Write-Host ' 典型流程：'
+    Write-Host '   全自动：以管理员运行 .\gbos86.ps1 auto   （中间按提示重启两次）'
+    Write-Host '   手动：  status -> build -> flash -> prep -> (重启安装) -> finish -> menu'
     Write-Host ''
 }
 
 switch ($Command.ToLower()) {
+    ''        { Show-Menu }
+    'ui'      { Show-Menu }
+    'auto'    { Invoke-Auto }
     'status'  { Invoke-Status }
     'build'   { Invoke-Build }
     'flash'   { Invoke-Flash }

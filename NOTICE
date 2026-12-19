@@ -1,0 +1,25 @@
+gbOS86 dual-boot installer for HONOR MagicBook 14 2026
+Copyright 2026 bexino
+
+This product is licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+Third-party attributions
+------------------------
+
+* gbOS86 (github.com/linuxkid473/gbos-x86)
+  The upstream Android-x86 port this guide installs. No source code from that
+  project is redistributed in this repository; only documentation and helper
+  scripts written here. The upstream build tree is excluded via .gitignore.
+
+* magicbook14_fixed (github.com/bexino/magicbook14_fixed), Apache-2.0
+  Reference implementation for the SSDT29 ACPI override and the i8042 kernel
+  parameter used to fix touchpad and keyboard. The patch description in
+  docs/DETAILS.md is a summary, not a copy of its source files.
+
+* Grub2Win (grub2win.com)
+  Boot manager mentioned in the instructions; not bundled or redistributed.
+
+Trademarks are the property of their respective owners. "Android", "Google",
+"HONOR" and "MagicBook" are used descriptively only; this project is not
+affiliated with or endorsed by any of those parties.

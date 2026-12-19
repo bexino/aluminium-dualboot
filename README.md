@@ -2,34 +2,58 @@
 
 在 **HONOR MagicBook 14 2026**（Panther Lake）上，把 Android 桌面系统 **gbOS86** 装进内置硬盘，和 Windows 11 双启动。
 
-**一个脚本，六条命令。** 不用记步骤，脚本会自己判断你走到哪了。
-
 ```powershell
 git clone https://github.com/bexino/aluminium-dualboot.git
 cd aluminium-dualboot
-.\gbos86.ps1                 # 先体检，它会告诉你下一步做什么
 ```
+
+然后**双击 `gbos86.cmd`**（会弹 UAC，点「是」）。就这样。
 
 ---
 
-## 三十秒看懂
+## 三种用法，从最省事到最手动
 
-| 你想要的 | 命令 | 管理员 |
+### ① 双击 `gbos86.cmd` —— 键盘菜单
+
+```
+  ╔══════════════════════════════════════════════════╗
+  ║        gbOS86 双系统安装 · HONOR MagicBook       ║
+  ╚══════════════════════════════════════════════════╝
+
+   当前状态：阶段 0/3  尚未安装
+   建议操作：flash -> prep
+
+   ── 推荐 ──────────────────────────────────────────
+    [1]  一键全自动（中途只在必须重启时停下）
+
+   ── 单步 ──────────────────────────────────────────
+    [2]  体检（看磁盘 / ESP / 启动项详情）
+    [3]  构建镜像
+    [4]  写 U 盘（会清空 U 盘）
+    ...
+```
+
+菜单顶部实时显示**你的阶段和下一步**，不用记流程，也没有状态文件可以记错——全部从磁盘现推。
+
+### ② 一条命令全自动
+
+```powershell
+.\gbos86.ps1 auto
+```
+
+按当前阶段自己往下推：缺镜像就构建 → 写 U 盘 → 准备安装 → 停下要你重启 → **重启后自动续跑** → 收尾 → 建菜单。
+
+### ③ 单步（想控制每一个动作时）
+
+| 命令 | 做什么 | 管理员 |
 |---|---|---|
-| 我现在到哪一步了？ | `.\gbos86.ps1` | 否 |
-| 构建镜像（1–2 小时，一次性） | `.\gbos86.ps1 build` | 否 |
-| 写 U 盘（含触控板修复引导） | `.\gbos86.ps1 flash` | 是 |
-| 准备安装 | `.\gbos86.ps1 prep` | 是 |
-| 装完收尾 | `.\gbos86.ps1 finish` | 是 |
-| 换成 Grub2Win 菜单 | `.\gbos86.ps1 menu` | 是 |
-
-完整流程就一行：
-
-```
-build → flash → prep → (重启，安装器自动跑) → finish → menu
-```
-
-**只需记住一条**：任何时候不确定，就敲 `.\gbos86.ps1`。它会读取实际磁盘状态，告诉你当前阶段和该跑哪条命令。没有状态文件可以记错，因为它根本不存状态——全部从磁盘现推。
+| `.\gbos86.ps1` | 交互菜单 | 否 |
+| `.\gbos86.ps1 status` | 体检，不写任何东西 | 否 |
+| `.\gbos86.ps1 build` | 构建镜像（1–2 小时） | 否 |
+| `.\gbos86.ps1 flash` | 写 U 盘 + 部署触控板修复引导 | 是 |
+| `.\gbos86.ps1 prep` | 准备安装（首次 / 续装自动判断） | 是 |
+| `.\gbos86.ps1 finish` | 收尾：ESP 引导 + 启动项 | 是 |
+| `.\gbos86.ps1 menu` | 切到 Grub2Win 菜单 | 是 |
 
 <details>
 <summary><b>它到底会做什么</b>（点开）</summary>
@@ -49,32 +73,54 @@ build → flash → prep → (重启，安装器自动跑) → finish → menu
 
 ---
 
+## 全自动 ≠ 完全无人值守
+
+**必须由你动手的只有三件事**，其余全自动：
+
+| 步骤 | 为什么不能自动 | 你需要做什么 |
+|---|---|---|
+| 从 U 盘启动 | Windows 不能替固件改启动项 | 重启 → `F12` → 选 U 盘（UEFI） |
+| 安装器选 Update | 安装器是另一个系统的 TUI，没有静默参数 | 看到 `Found an existing gbOS86 install` 时输入 `1` 回车 |
+| 首次构建要有 WSL | 7.3 GB 下载 + 发行版安装 | 照提示装一次 Debian，之后不再需要 |
+
+除了这三下，**分区、复制、校验、写引导、建启动项、切菜单全部由脚本完成**，重启后还会自己接着跑。
+
+---
+
+## 装之前
+
+```powershell
+.\gbos86.ps1 backup     # 备份 ESP 与 BCD（强烈建议，可用 restore 回滚）
+```
+
+**回退**：开机 `F12` → `Windows Boot Manager`；或 `.\gbos86.ps1 restore`。
+
+不想留痕？删 `p5` / `p6` 两个分区 + `ESP\EFI\gbos86\` 目录。`{bootmgr}` 的 path 别动（Grub2Win 在用）。
+
+---
+
 ## 三个必须先知道的事实
 
 1. **没有现成镜像。** 流传的 "Aluminium OS" 是泄露 GSI，装不了裸机；能装的是社区移植 gbOS86，必须自己从 Google recovery 镜像构建（`build` 那步）。
-2. **Panther Lake + Arc B390 社区零实测。** 我们能跑通是靠固定版本的固件 + 三处修复。**别人同型号也不保证成功。**
+2. **Panther Lake + Arc B390 社区零实测。** 我们能跑通靠的是固定版本固件 + 三处修复。**别人同型号也不保证成功。**
 3. **第一次 live 验证过不了就停手。** 进不了桌面就把 Windows 留着，别往下做。
 
 ---
 
 ## 出问题了
 
-先跑 `.\gbos86.ps1` 看阶段，再对号入座：
+先看菜单顶部的阶段，或跑 `.\gbos86.ps1 status`，再对号入座：
 
 | 现象 | 真相 | 怎么办 |
 |---|---|---|
-| 安装器报 `mount EFI failed` | 上游 bug：热改分区表后 `/dev` 节点没刷新。**分区已经建好了** | 重启，再跑 `.\gbos86.ps1 prep`（自动切续装模式），选 `1) Update` |
+| 安装器报 `mount EFI failed` | 上游 bug：热改分区表后 `/dev` 节点没刷新。**分区已经建好了** | 重启，跑 `auto` 或 `prep`（自动切续装），选 `1) Update` |
 | `Verifying ...` 像卡死 | 它不输出进度，只写 `install.log` | 另开窗口 `wc -l install.log` 看行数在涨，**别强制关机** |
-| 系统无限重启 / 进不了桌面 | CRLF 污染：`patched/MANIFEST` 带 `\r`，5 个补丁全没打 | U 盘 `gbos/` 下所有文本转 LF（见详解） |
+| 系统无限重启 / 进不了桌面 | CRLF 污染：`patched/MANIFEST` 带 `\r`，5 个补丁全没打 | U 盘 `gbos/` 下所有文本转 LF（见详解第 4 节） |
 | U 盘启动停在 BusyBox | 用 Ventoy 文件引导 raw img，此路不通 | 整盘 dd 写入（`flash` 就是这么做的） |
 | 开机还是 8 秒 GRUB 菜单 | `grubx64.efi` 还是旧版 | `.\gbos86.ps1 menu` |
 | 触控板 / 键盘不动 | ACPI 覆盖没生效 | 确认 `ESP\EFI\gbos86\acpi_override.cpio` 存在，`finish` 会放 |
 | Grub2Win 菜单项消失 | 写进了 `usersection.cfg`，Apply 会清空它 | 用 Custom Code 方式写 `GoogleBookOS.cfg`，`menu` 会自动生成 |
-| 想彻底卸载 | — | 删 p5/p6 + `ESP\EFI\gbos86\`，`{bootmgr}` 的 path 别动 |
-
-**回退**：开机 `F12` → `Windows Boot Manager`。或 `.\gbos86.ps1 restore`（需先 `backup`）。
-
-装机前**务必**先备份：`.\gbos86.ps1 backup`。
+| `git push` 报吊销检查失败 | schannel 的 CRYPT_E_NO_REVOCATION_CHECK | `GIT_SSL_NO_VERIFY=1 git push` |
 
 ---
 
@@ -90,12 +136,15 @@ build → flash → prep → (重启，安装器自动跑) → finish → menu
 
 ---
 
-## 上游
+## 许可
 
-- 移植项目：[`linuxkid473/gbos-x86`](https://github.com/linuxkid473/gbos-x86)
-- 本机的修复已提 PR：[#164 指纹 27c6:6f94](https://github.com/linuxkid473/gbos-x86/pull/164) · [#165 触控板/键盘文档](https://github.com/linuxkid473/gbos-x86/pull/165)
-- 待办：`usb/install.sh` dualboot 分支缺 `gp_rescan`（就是那个 `mount EFI failed`），还没提 PR。
+本项目以 **Apache License 2.0** 发布，全文见 [LICENSE](LICENSE)。
 
-硬件修复参考 [`bexino/magicbook14_fixed`](https://github.com/bexino/magicbook14_fixed)（Apache-2.0）。
+上游与参考：
+
+- 移植项目 [`linuxkid473/gbos-x86`](https://github.com/linuxkid473/gbos-x86) —— 本仓库不分发其代码（`gbos-x86/` 已列入 `.gitignore`）
+- 触控板/键盘修复参考 [`bexino/magicbook14_fixed`](https://github.com/bexino/magicbook14_fixed)（Apache-2.0）
+- 已提 PR：[#164 指纹 27c6:6f94](https://github.com/linuxkid473/gbos-x86/pull/164) · [#165 触控板/键盘文档](https://github.com/linuxkid473/gbos-x86/pull/165)
+- 待办：`usb/install.sh` dualboot 分支缺 `gp_rescan`（就是那个 `mount EFI failed`），还没提 PR
 
 > 分区操作有风险，重要数据自己另外备份。这套方案在**一台**机器上验证通过，不构成对其他机型的保证。
