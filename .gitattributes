@@ -4,6 +4,9 @@
 
 # Windows 脚本保持 CRLF，便于在记事本 / 旧 PowerShell ISE 里直接编辑
 *.ps1 text eol=crlf
+# 批处理必须是 CRLF，cmd.exe 对 LF 结尾的 .cmd 解析会出错
+*.cmd text eol=crlf
+*.bat text eol=crlf
 
 # 二进制文件不做换行转换
 *.efi  binary
