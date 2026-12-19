@@ -1,19 +1,18 @@
 # gbOS86 双系统 · 一键安装
 
-在 **HONOR MagicBook 14 2026**（Panther Lake）上，把 Android 桌面系统 **gbOS86** 装进内置硬盘，和 Windows 11 双启动。
-
-```powershell
-git clone https://github.com/bexino/aluminium-dualboot.git
-cd aluminium-dualboot
-```
-
-然后**双击 `gbos86.cmd`**（会弹 UAC，点「是」）。就这样。
+在 **HONOR MagicBook 14 2026**（Panther Lake）上，把 Android 桌面系统 **gbOS86** 装进内置硬盘，和 Windows 11 双启动。   
 
 ---
 
-## 三种用法，从最省事到最手动
+## 快速开始
 
-### ① 双击 `gbos86.cmd` —— 键盘菜单
+1. 下载：https://github.com/bexino/aluminium-dualboot/archive/refs/heads/main.zip；  
+2. 解压；  
+3. **双击 `gbos86.cmd`**（若弹 UAC，点「是」）。  
+  
+就这样。 
+
+### `gbos86.cmd` —— 键盘菜单
 
 ```
   ╔══════════════════════════════════════════════════╗
@@ -35,7 +34,7 @@ cd aluminium-dualboot
 
 菜单顶部实时显示**你的阶段和下一步**，不用记流程，也没有状态文件可以记错——全部从磁盘现推。
 
-### ② 一条命令全自动
+### 一条命令全自动
 
 ```powershell
 .\gbos86.ps1 auto
@@ -43,7 +42,7 @@ cd aluminium-dualboot
 
 按当前阶段自己往下推：缺镜像就构建 → 写 U 盘 → 准备安装 → 停下要你重启 → **重启后自动续跑** → 收尾 → 建菜单。
 
-### ③ 单步（想控制每一个动作时）
+### 单步（想控制每一个动作时）
 
 | 命令 | 做什么 | 管理员 |
 |---|---|---|
