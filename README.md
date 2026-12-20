@@ -24,6 +24,8 @@
 
 ## 快速开始
 
+在您的现代 Windows 操作系统上：
+
 1. 点击本仓库的 `Code` 按钮，它在 GitHub 网页中通常以绿色或蓝色高亮；  
 2. 然后点击 `Download ZIP` 以下载仓库的全部内容；  
 3. 解压您所下载的压缩包；  
@@ -90,9 +92,10 @@
 
 ### 您应该知悉
 
-1. **没有现成镜像：** 流传的 "Aluminium OS" 是泄露 GSI，装不了裸机；能装的是社区移植 gbOS86，必须自己从 Google recovery 镜像构建（`build` 那步）。
-2. **Panther Lake + Arc B390 本项目为社区首次实测：** 我们能跑通靠的是固定版本固件 + 三处修复。**别人同型号也不保证成功。**
-3. **第一次 live 验证过不了就停手：** 进不了桌面就 Windows 留着，别往下做。
+1. **没有现成镜像：** 流传的 "Aluminium OS" 是泄露 GSI，装不了裸机；能装的是社区移植 gbOS86，必须自己从 Google recovery 镜像构建（`build` 那步）；
+2. **Panther Lake + Arc B390 本项目为社区首次实测：** 我们能跑通靠的是固定版本固件 + 三处修复。**别人同型号也不保证成功**；
+3. **第一次 live 验证过不了就停手：** 进不了桌面就 Windows 留着，别往下做；
+4. **Ventoy 不能兼容**：实测失败。
 
 ---
 
@@ -158,7 +161,7 @@
 | [docs/DETAILS.md](docs/DETAILS.md) | 完整详解：构建踩坑、编译指纹、每个坑的成因与证据 |
 | [handoff-1.md](handoff-1.md) / [handoff-2.md](handoff-2.md) | 原始交接记录，遇到疑难先查这里 |
 | [report.md](report.md) | 本机硬件详情 |
-| [INSTALLATION-GUIDE.md](INSTALLATION-GUIDE.md) | 早期教程，**已过时**（走 Ventoy 路线，实测失败），仅作历史 |
+| [INSTALLATION-GUIDE.md](INSTALLATION-GUIDE.md) | 早期实验性描述，**已过时**（走 Ventoy 路线，实测失败），仅作历史 |
 | [legacy/](legacy/) | 合并前的散装脚本，仅供对照，已被 `gbos86.ps1` 取代 |
 
 ---
