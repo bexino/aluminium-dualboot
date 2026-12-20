@@ -1,8 +1,24 @@
-# gbOS86-honor-ptl
+# gbOS86-honor-PTL
 
 > Dual-boot gbOS86 (Aluminium OS) alongside Windows 11 on HONOR MagicBook 14 2026: build from Google recovery image, fix touchpad / keyboard / Goodix fingerprint, install to internal NVMe, boot menu via Grub2Win.  
 > 
+> ---
+> 
 > 在 **HONOR MagicBook 14 2026**（Panther Lake）上，把 Android 桌面系统 **gbOS86** 装进内置硬盘，和 Windows 11 双启动。  
+
+
+> [!WARNING]
+> - 分区操作有风险，重要数据请自行备份。
+> - 这套方案在**一台**机器上验证通过，不构成对其他机型的保证！
+
+
+> [!CAUTION]
+> 
+> - This project is at a very early experimental stage and does not yet have full English support. Developers who are interested are welcome to submit PRs.
+> 
+> ---
+> 
+> - 本项目处于非常早期的实验性阶段，尚未完全适配英语，欢迎有兴趣的开发者提交 PR。
 
 ---
 
@@ -13,12 +29,14 @@
 3. 解压您所下载的压缩包；  
 4. **双击 `gbos86.cmd`**；
 
-接下来，您可以使用键盘访问菜单；  
+接下来，您就可以使用键盘访问菜单了！  
 就这样:）
 
-### `gbos86.cmd` —— 键盘菜单
+---
 
-```
+### 键盘菜单
+
+```text
   ╔══════════════════════════════════════════════════╗
   ║        gbOS86 双系统安装 · HONOR MagicBook       ║
   ╚══════════════════════════════════════════════════╝
@@ -36,47 +54,27 @@
     ...
 ```
 
-菜单顶部实时显示**你的阶段和下一步**，不用记流程，也没有状态文件可以记错——全部从磁盘现推。
-
-### 一条命令全自动
-
-```powershell
-.\gbos86.ps1 auto
-```
-
-按当前阶段自己往下推：缺镜像就构建 → 写 U 盘 → 准备安装 → 停下要你重启 → **重启后自动续跑** → 收尾 → 建菜单。
-
-### 单步（想控制每一个动作时）
-
-| 命令 | 做什么 | 管理员 |
-|---|---|---|
-| `.\gbos86.ps1` | 交互菜单 | 否 |
-| `.\gbos86.ps1 status` | 体检，不写任何东西 | 否 |
-| `.\gbos86.ps1 build` | 构建镜像（1–2 小时） | 否 |
-| `.\gbos86.ps1 flash` | 写 U 盘 + 部署触控板修复引导 | 是 |
-| `.\gbos86.ps1 prep` | 准备安装（首次 / 续装自动判断） | 是 |
-| `.\gbos86.ps1 finish` | 收尾：ESP 引导 + 启动项 | 是 |
-| `.\gbos86.ps1 menu` | 切到 Grub2Win 菜单 | 是 |
-
-<details>
-<summary><b>它到底会做什么</b>（点开）</summary>
-
-```
-固件 ──▶ {bootmgr}（Grub2Win 接管）
-           └─ Grub2Win 菜单：Windows 11 / GoogleBook OS
-                 └─ chainload EFI\gbos86\grubx64.efi（0 秒直进，无菜单）
-                       └─ linux BOOTX64.EFI + initrd acpi_override.cpio
-                             └─ Android 桌面
-```
-
-- 新增两个分区，Windows 的 C:/D:/ESP 一个都不动：`GBOSSYS` 12 GiB（系统）、`GBOS_DATA` 138 GiB（`/data`）。
-- 内核留在 `ESP\EFI\gbos86\BOOTX64.EFI`，系统更新换内核时**不会**覆盖我们的 `grubx64.efi`——这是这套布局比「GRUB 占 BOOTX64」更耐更新的原因。
-- 触控板 / 键盘 / 指纹三项修复都打进去了：SSDT29 ACPI 覆盖 + 内核参数、Goodix `27c6:6f94` 设备表。
-</details>
+> [!TIP]
+> - 菜单顶部实时显示你的阶段和下一步；
+> - 无需记住流程，亦无状态文件可以记错，全部从磁盘现推。
 
 ---
 
-## 全自动 ≠ 完全无人值守
+## 辅助信息
+
+### 在你装之前
+
+```powershell
+.\gbos86.ps1 backup     # 备份 ESP 与 BCD（强烈建议，可用 restore 回滚）
+```
+
+**回退**：开机 `F12` → `Windows Boot Manager`；或 `.\gbos86.ps1 restore`。
+
+不想留痕？删 `p5` / `p6` 两个分区 + `ESP\EFI\gbos86\` 目录。`{bootmgr}` 的 path 别动（Grub2Win 在用）。
+
+---
+
+### 你需要做什么
 
 **必须由你动手的只有三件事**，其余全自动：
 
@@ -90,27 +88,15 @@
 
 ---
 
-## 装之前
+### 您应该知悉
 
-```powershell
-.\gbos86.ps1 backup     # 备份 ESP 与 BCD（强烈建议，可用 restore 回滚）
-```
-
-**回退**：开机 `F12` → `Windows Boot Manager`；或 `.\gbos86.ps1 restore`。
-
-不想留痕？删 `p5` / `p6` 两个分区 + `ESP\EFI\gbos86\` 目录。`{bootmgr}` 的 path 别动（Grub2Win 在用）。
+1. **没有现成镜像：** 流传的 "Aluminium OS" 是泄露 GSI，装不了裸机；能装的是社区移植 gbOS86，必须自己从 Google recovery 镜像构建（`build` 那步）。
+2. **Panther Lake + Arc B390 本项目为社区首次实测：** 我们能跑通靠的是固定版本固件 + 三处修复。**别人同型号也不保证成功。**
+3. **第一次 live 验证过不了就停手：** 进不了桌面就 Windows 留着，别往下做。
 
 ---
 
-## 三个必须先知道的事实
-
-1. **没有现成镜像。** 流传的 "Aluminium OS" 是泄露 GSI，装不了裸机；能装的是社区移植 gbOS86，必须自己从 Google recovery 镜像构建（`build` 那步）。
-2. **Panther Lake + Arc B390 社区零实测。** 我们能跑通靠的是固定版本固件 + 三处修复。**别人同型号也不保证成功。**
-3. **第一次 live 验证过不了就停手。** 进不了桌面就把 Windows 留着，别往下做。
-
----
-
-## 出问题了
+### 故障排除
 
 先看菜单顶部的阶段，或跑 `.\gbos86.ps1 status`，再对号入座：
 
@@ -127,7 +113,45 @@
 
 ---
 
-## 文档
+## 技术细节
+
+### 命令参数
+
+#### 自动进行
+
+```powershell
+.\gbos86.ps1 auto
+```
+
+#### 其他参数
+
+按当前阶段自己往下推：缺镜像就构建 → 写 U 盘 → 准备安装 → 停下要求你重启 → **重启后自动续跑** → 收尾 → 建菜单。
+
+| 命令 | 做什么 | 管理员 |
+|---|---|---|
+| `.\gbos86.ps1` | 交互菜单 | 否 |
+| `.\gbos86.ps1 status` | 体检，不写任何东西 | 否 |
+| `.\gbos86.ps1 build` | 构建镜像（1–2 小时） | 否 |
+| `.\gbos86.ps1 flash` | 写 U 盘 + 部署触控板修复引导 | 是 |
+| `.\gbos86.ps1 prep` | 准备安装（首次 / 续装自动判断） | 是 |
+| `.\gbos86.ps1 finish` | 收尾：ESP 引导 + 启动项 | 是 |
+| `.\gbos86.ps1 menu` | 切到 Grub2Win 菜单 | 是 |
+
+### 它到底会做什么
+
+```
+固件 ──▶ {bootmgr}（Grub2Win 接管）
+           └─ Grub2Win 菜单：Windows 11 / GoogleBook OS
+                 └─ chainload EFI\gbos86\grubx64.efi（0 秒直进，无菜单）
+                       └─ linux BOOTX64.EFI + initrd acpi_override.cpio
+                             └─ Android 桌面
+```
+
+- 新增两个分区，Windows 的 C:/D:/ESP 一个都不动：`GBOSSYS` 12 GiB（系统）、`GBOS_DATA` 138 GiB（`/data`）。
+- 内核留在 `ESP\EFI\gbos86\BOOTX64.EFI`，系统更新换内核时**不会**覆盖我们的 `grubx64.efi`——这是这套布局比「GRUB 占 BOOTX64」更耐更新的原因。
+- 触控板 / 键盘 / 指纹三项修复都打进去了：SSDT29 ACPI 覆盖 + 内核参数、Goodix `27c6:6f94` 设备表。
+
+### 文档
 
 | 文件 | 内容 |
 |---|---|
@@ -139,7 +163,7 @@
 
 ---
 
-## 许可
+### 许可
 
 本项目以 **Apache License 2.0** 发布，全文见 [LICENSE](LICENSE)。
 
@@ -149,5 +173,3 @@
 - 触控板/键盘修复参考 [`bexino/magicbook14_fixed`](https://github.com/bexino/magicbook14_fixed)（Apache-2.0）
 - 已提 PR：[#164 指纹 27c6:6f94](https://github.com/linuxkid473/gbos-x86/pull/164) · [#165 触控板/键盘文档](https://github.com/linuxkid473/gbos-x86/pull/165)
 - 待办：`usb/install.sh` dualboot 分支缺 `gp_rescan`（就是那个 `mount EFI failed`），还没提 PR
-
-> 分区操作有风险，重要数据自己另外备份。这套方案在**一台**机器上验证通过，不构成对其他机型的保证。
