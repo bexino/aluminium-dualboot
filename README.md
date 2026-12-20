@@ -1,16 +1,20 @@
-# gbOS86 双系统 · 一键安装
+# gbOS86-honor-ptl
 
-在 **HONOR MagicBook 14 2026**（Panther Lake）上，把 Android 桌面系统 **gbOS86** 装进内置硬盘，和 Windows 11 双启动。   
+> Dual-boot gbOS86 (Aluminium OS) alongside Windows 11 on HONOR MagicBook 14 2026: build from Google recovery image, fix touchpad / keyboard / Goodix fingerprint, install to internal NVMe, boot menu via Grub2Win.  
+> 
+> 在 **HONOR MagicBook 14 2026**（Panther Lake）上，把 Android 桌面系统 **gbOS86** 装进内置硬盘，和 Windows 11 双启动。  
 
 ---
 
 ## 快速开始
 
-1. 下载：https://github.com/bexino/aluminium-dualboot/archive/refs/heads/main.zip；  
-2. 解压；  
-3. **双击 `gbos86.cmd`**（若弹 UAC，点「是」）。  
-  
-就这样。 
+1. 点击本仓库的 `Code` 按钮，它在 GitHub 网页中通常以绿色或蓝色高亮；  
+2. 然后点击 `Download ZIP` 以下载仓库的全部内容；  
+3. 解压您所下载的压缩包；  
+4. **双击 `gbos86.cmd`**；
+
+接下来，您可以使用键盘访问菜单；  
+就这样:）
 
 ### `gbos86.cmd` —— 键盘菜单
 
